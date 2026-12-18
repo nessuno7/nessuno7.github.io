@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valence | Nicola Chiandetti</title>
+<meta name="description" content="Valence: a statically typed, durable workflow engine for data and AI pipelines, built on Temporal.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="p1">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><a href="index.html">Nicola Chiandetti</a></header>
+<main id="main" class="story">
+  <div class="title">
+    <h1>Valence</h1>
+    <p class="lede">Statically typed, durable workflow engine for data and AI pipelines.</p>
+    <p class="facts">Backend developed during an internship at LUMI, May to July 2026.</p>
+    <a class="go" href="https://github.com/nessuno7/valence">Source code</a>
+  </div>
+
+  <section>
+    <h2>Overview</h2>
+    <p>Valence executes data and AI pipelines defined as node graphs. Every node port carries a Pydantic schema, and a builder type-checks the complete graph before execution. Validated graphs run as Temporal workflows, with durable state, parallel branches, nested subgraphs, loops and human input steps.</p>
+  </section>
+  <figure class="wide archfig"><div class="scroll" tabindex="0" role="group" aria-label="Architecture diagram"><svg class="arch" viewBox="0 0 1000 400" role="img" aria-labelledby="arch-t"><title id="arch-t">Architecture: the React Flow canvas calls FastAPI, the graph builder validates the graph, Temporal runs the GraphExecutor workflow on a worker, which starts child workflows and runs nodes as activities that use object storage, OpenRouter and databases</title><defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#14213d"/></marker></defs>
+<rect x="10" y="30" width="170" height="84" class=""/><text x="24" y="55" class="t">Canvas</text><text x="24" y="75" class="s">React Flow</text><text x="24" y="93" class="s">TypeScript</text>
+<rect x="240" y="30" width="190" height="84" class=""/><text x="254" y="55" class="t">API</text><text x="254" y="75" class="s">FastAPI, Uvicorn</text><text x="254" y="93" class="s">SQLAlchemy, SQLite</text>
+<rect x="240" y="180" width="190" height="102" class="hi"/><text x="254" y="205" class="t">Graph builder</text><text x="254" y="225" class="s">Pydantic type checker</text><text x="254" y="243" class="s">NetworkX cycle check</text><text x="254" y="261" class="s">Subgraph resolution</text>
+<rect x="500" y="30" width="190" height="84" class=""/><text x="514" y="55" class="t">Temporal server</text><text x="514" y="75" class="s">Event history</text><text x="514" y="93" class="s">Task queues</text>
+<rect x="500" y="180" width="190" height="102" class="hi"/><text x="514" y="205" class="t">GraphExecutor</text><text x="514" y="225" class="s">Root workflow</text><text x="514" y="243" class="s">asyncio scheduler</text><text x="514" y="261" class="s">Signals and queries</text>
+<rect x="500" y="320" width="190" height="66" class="hi"/><text x="514" y="345" class="t">SubgraphExecutor</text><text x="514" y="365" class="s">Child workflows</text>
+<rect x="770" y="180" width="220" height="102" class="hi"/><text x="784" y="205" class="t">node_runner</text><text x="784" y="225" class="s">Temporal activity</text><text x="784" y="243" class="s">Async or thread offload</text><text x="784" y="261" class="s">Heartbeat every 10 s</text>
+<rect x="770" y="30" width="220" height="84" class=""/><text x="784" y="55" class="t">Outside services</text><text x="784" y="75" class="s">S3 or MinIO, SQL databases</text><text x="784" y="93" class="s">OpenRouter, Langfuse</text>
+<path d="M180 72H238" class="l" marker-end="url(#ah)"/><path d="M335 114V178" class="l" marker-end="url(#ah)"/><path d="M430 72H498" class="l" marker-end="url(#ah)"/><path d="M595 114V178" class="l" marker-end="url(#ah)"/><path d="M595 282V318" class="l" marker-end="url(#ah)"/><path d="M690 231H768" class="l" marker-end="url(#ah)"/><path d="M690 353H880V284" class="l" marker-end="url(#ah)"/><path d="M880 180V116" class="l" marker-end="url(#ah)"/>
+</svg></div><figcaption>System architecture. Blue outlines mark the workflow engine. All services are deployed with Docker Compose.</figcaption></figure>
+  <figure class="wide"><img class="framed" loading="lazy" src="assets/valence.jpg" width="1800" height="943" alt="The Valence graph builder with seven connected nodes and a completed run"><figcaption>Graph editor after a completed run. The node palette is generated from the backend node registry.</figcaption></figure>
+  <section>
+    <h2>Stack</h2>
+    <dl class="stack"><div><dt>Execution</dt><dd>Temporal Python SDK, <code>asyncio</code>, parent and child workflows, signals, queries, heartbeating activities</dd></div><div><dt>Types and graphs</dt><dd>Pydantic v2 (<code>create_model</code>, generics, <code>model_fields</code>), NetworkX</dd></div><div><dt>API and data</dt><dd>FastAPI, SQLAlchemy 2, SQLite, boto3, presigned S3 uploads, MinIO</dd></div><div><dt>AI</dt><dd>pydantic-ai, OpenRouter, Langfuse</dd></div><div><dt>Operations</dt><dd>Docker Compose, network-isolated containers for user code, cgroup v2 profiling, pytest</dd></div></dl>
+  </section>
+
+  <section>
+    <h2>Graph validation</h2>
+    <h3>Node contracts</h3>
+    <p>Each node class declares a <code>NodeContract</code> with three parts. <code>input_ports</code> maps port names to Pydantic models, and all ports must be filled before the node runs. <code>output_slots</code> maps slot names to models, so a gate can emit a different schema on each outcome. <code>config_schema</code> defines the user-supplied configuration.</p>
+    <h3>Validation passes</h3>
+    <ol class="steps"><li><h3>Type resolution</h3><p>Every node type is looked up in the registry. Unknown types end validation immediately, because later passes depend on the contract.</p></li><li><h3>Schema population</h3><p>Port and slot schemas are collected for every node. Subgraph nodes have no contract, so their ports are derived recursively from the nested graph.</p></li><li><h3>Cycle validation</h3><p>The graph is converted to a NetworkX <code>DiGraph</code> and its elementary cycles are enumerated.</p></li><li><h3>Node and edge checks</h3><p>Configurations are validated with <code>model_validate</code>. Each edge is checked for an existing slot, an existing port and compatible schemas.</p></li><li><h3>Endpoint check</h3><p>The graph must contain at least one trigger and one sink.</p></li></ol>
+    <p>After the first two passes, errors are accumulated instead of raised, so a single validation returns every problem in the graph.</p>
+    <h3>Structural type comparison</h3>
+    <p>Edge compatibility is decided by structure, not by class identity. <code>_types_match</code> recurses through both types. Models are compared field by field, generic containers such as <code>list[T]</code> and <code>Collection[T]</code> by origin and arguments, and scalars by identity. Missing fields and extra fields are both rejected.</p>
+    <figure class="code"><pre tabindex="0"><code>def _base_model_validation(self, a, b, path, _seen) -&gt; bool:
+    if a in _seen:
+        return True
+    _seen = _seen | {a}
+
+    b_fields = dict(b.model_fields)
+    for name, info in a.model_fields.items():
+        if name not in b_fields:
+            path.append(f&quot;{name} (missing on {b.__name__})&quot;)
+            return False
+        if not self._types_match(
+            info.annotation, b_fields.pop(name).annotation, path, _seen
+        ):
+            path.append(name)
+            return False
+    ...</code></pre><figcaption><code>base_builder.py</code>, trimmed.</figcaption></figure>
+    <p><code>_seen</code> terminates recursion on self-referencing models. It is an immutable <code>frozenset</code> extended per branch, so sibling fields of the same type are each compared in full. <code>path</code> records the field names leading to the first mismatch and is included in the error message.</p>
+  </section>
+  <section class="demo" data-typecheck>
+    <h2>Type check demo</h2>
+    <p>JavaScript port of the comparison rules. The input port of <code>add_tax</code> expects <code>Invoice(total: float)</code>.</p>
+    <fieldset><legend>Output schema of <code>read_invoice</code></legend>
+      <label><input type="radio" name="t" value="0" checked> <code>total: float</code></label>
+      <label><input type="radio" name="t" value="1"> <code>total: str</code></label>
+      <label><input type="radio" name="t" value="2"> <code>total: list[float]</code></label>
+      <label><input type="radio" name="t" value="3"> <code>total: float, note: str</code></label>
+      <label><input type="radio" name="t" value="4"> <code>amount: float</code></label>
+    </fieldset>
+    <div class="nodes"><div class="node"><b>read_invoice</b><span data-out>total: float</span></div><div class="edge" aria-hidden="true"></div><div class="node"><b>add_tax</b><span>total: float</span></div></div>
+    <p class="verdict" role="status" data-verdict>Valid edge</p>
+  </section>
+  <section>
+    <h3>Cycle validation</h3>
+    <p>Loops are represented as cycles in the graph, so acyclicity cannot be required. Each cycle returned by <code>simple_cycles</code> must contain a loop node wired as follows:</p>
+    <div class="scroll"><table class=left><thead><tr><th scope="col">Loop node endpoint</th><th scope="col">Required connection</th></tr></thead><tbody><tr><th scope="row"><code>start</code> port</th><td>Source outside the cycle</td></tr><tr><th scope="row"><code>loop</code> port</th><td>Source inside the cycle</td></tr><tr><th scope="row"><code>continue</code> slot</th><td>Target inside the cycle</td></tr><tr><th scope="row"><code>break</code> slot</th><td>Target outside the cycle</td></tr></tbody></table></div>
+    <p>Enumerating elementary cycles is exponential in the worst case. The cost is acceptable for hand-built graphs, which are small and sparse.</p>
+    <h3>Subgraph boundaries</h3>
+    <p>A saved graph can be placed inside another graph as a single node. <code>SubgraphBuilder</code> infers its interface: any inner port or slot without an internal edge becomes an external one, keyed <code>node_id.port</code>. Keys compose across nesting levels, as in <code>outer.inner.port</code>. The chain of enclosing subgraph IDs is passed down the recursion, so a subgraph that contains itself is detected and reported with the exact reference path.</p>
+  </section>
+
+  <section>
+    <h2>Execution engine</h2>
+    <p><code>GraphExecutor</code> is the root Temporal workflow. <code>SubgraphExecutor</code> runs nested graphs as child workflows. Both inherit the scheduling loop from <code>BaseExecutor</code>.</p>
+    <h3>Scheduling</h3>
+    <p>Scheduling is driven by data readiness, not by a topological order. This starts each node as early as possible and supports cycles.</p>
+    <ol class="steps"><li><h3>Seed</h3><p>Nodes with no incoming edges are placed in the <code>ready</code> list.</p></li><li><h3>Start</h3><p>Each ready node is wrapped in an <code>asyncio.Task</code>: an activity for a standard node, or one or more child workflows for a subgraph or map node.</p></li><li><h3>Wait</h3><p><code>workflow.wait</code> returns when the first task completes or a force pause is signalled.</p></li><li><h3>Route</h3><p>Outputs are mapped from slots to downstream ports and merged into the inputs already received by each target node.</p></li><li><h3>Enqueue</h3><p>A target becomes ready when its required ports are a subset of its received inputs. The loop ends when no node is ready or pending.</p></li></ol>
+    <figure class="code"><pre tabindex="0"><code>while ready or self._pending:
+    if self._soft_paused and not self._pending:
+        await workflow.wait_condition(lambda: not self._soft_paused)
+    if not self._soft_paused:
+        await self._start_ready_nodes(inputs, ready)
+
+    pause_task = asyncio.ensure_future(
+        workflow.wait_condition(lambda: self._force_paused))
+    done, _ = await workflow.wait(
+        [*self._pending.keys(), pause_task],
+        return_when=asyncio.FIRST_COMPLETED,
+    )
+    await self._force_pause_handling(pause_task, done, ready)
+    ...</code></pre><figcaption>Scheduling loop in <code>base_executor.py</code>, trimmed.</figcaption></figure>
+    <h3>Loop nodes</h3>
+    <p>A loop node returns its iteration count and exactly one slot, <code>break</code> or <code>continue</code>. After each iteration the executor removes the <code>loop</code> input and keeps <code>start</code>, so the node waits for a new value from the cycle before running again.</p>
+    <h3>Deterministic replay</h3>
+    <p>Temporal restores a workflow after a failure by replaying its event history, so workflow code must make the same decisions on every execution. Three constraints follow:</p>
+    <ul>
+      <li><b>Ordering.</b> <code>workflow.wait</code> replaces <code>asyncio.wait</code>, whose result sets have no stable order. Sets are sorted before iteration.</li>
+      <li><b>I/O.</b> Workflow code performs no database reads. Node definitions, contracts and schemas are copied into the workflow input at start, which also pins each run to the versions it started with.</li>
+      <li><b>Identifiers.</b> Child workflow IDs are generated with <code>workflow.uuid4()</code>, which returns the same value on replay.</li>
+    </ul>
+    <h3>Map nodes</h3>
+    <p>A map node applies a subgraph to every element of a <code>Collection[T]</code>. The executor starts one child workflow per element, awaits them with <code>asyncio.gather</code>, and reassembles the results in input order. The builder substitutes the subgraph’s output type for <code>T</code>, so edges leaving the map node are checked against the concrete element type.</p>
+    <h3>Human input</h3>
+    <p>An input node suspends on <code>workflow.wait_condition</code> until a <code>provide_input</code> signal arrives. The submission is validated against the node’s <code>config_schema</code>. Invalid submissions are returned to the interface, and the run fails after three.</p>
+    <p>Requests from nested subgraphs are relayed to the root workflow by signal. The root holds one queue per node and runs the only validation loop, then signals the accepted value back to the child. Validating at each level would compound the limit: two levels with three attempts each would allow nine.</p>
+    <h3>Pause and termination</h3>
+    <div class="scroll"><table class=left><thead><tr><th scope="col">Operation</th><th scope="col">Running nodes</th><th scope="col">Child workflows</th></tr></thead><tbody><tr><th scope="row">Soft pause</th><td>Run to completion; no new nodes start</td><td>Receive the pause signal</td></tr><tr><th scope="row">Force pause</th><td>Cancelled and returned to the ready list</td><td>Receive the force pause signal</td></tr><tr><th scope="row">Cancel</th><td>Cancelled; intermediate files are deleted</td><td>Cancelled recursively</td></tr><tr><th scope="row">Terminate</th><td>Stopped by the Temporal server</td><td>Not stopped</td></tr></tbody></table></div>
+    <p>Cleanup after cancellation runs inside <code>asyncio.shield</code>, so the pending cancellation does not interrupt it. Nodes re-queued by a force pause execute again from the beginning, which requires nodes with side effects to be idempotent.</p>
+  </section>
+
+  <section>
+    <h2>Node execution</h2>
+    <p>All standard nodes run through one Temporal activity, <code>node_runner</code>. It resolves the node class, injects the run ID and resource bindings, and calls <code>execute</code>.</p>
+    <h3>Concurrency</h3>
+    <p>Activities share the worker’s event loop, so a blocking call in one node would stall the others. <code>node_runner</code> inspects the method with <code>inspect.iscoroutinefunction</code>. Coroutines are awaited on the loop, and synchronous functions are moved to a thread with <code>asyncio.to_thread</code>.</p>
+    <h3>Failure detection and retries</h3>
+    <div class="scroll"><table class=left><thead><tr><th scope="col">Condition</th><th scope="col">Handling</th></tr></thead><tbody><tr><th scope="row">Worker failure</th><td>Heartbeat every 10 s, timeout after 30 s</td></tr><tr><th scope="row">Runaway node</th><td>Execution limit of 10 minutes</td></tr><tr><th scope="row">Pydantic <code>ValidationError</code></th><td>Non-retryable, because the result is deterministic</td></tr><tr><th scope="row">Missing S3 object or bucket</th><td>Non-retryable</td></tr><tr><th scope="row">Model not found or authentication error</th><td>Non-retryable</td></tr><tr><th scope="row">Throttling, rate limits, server errors</th><td>Retried, up to three attempts</td></tr></tbody></table></div>
+    <h3>Intermediate files</h3>
+    <p>Files are passed between nodes as references to an S3-compatible store. Keys are prefixed with the root run ID at every nesting level, and only the root workflow deletes them. Deletion by a child would remove files still needed by its parent.</p>
+  </section>
+
+  <section>
+    <h2>Runtime schemas</h2>
+    <p>Schemas can be created in the interface without redeploying. A definition is a mapping of field names to type specifications, where each specification is a scalar, a reference to another schema, or a container.</p>
+    <p><code>SchemaBuilder</code> creates a dependency graph of all definitions. Invalid specifications are propagated to every dependent schema with <code>nx.descendants</code>, and circular references are located through strongly connected components. Valid schemas are topologically sorted and compiled to Pydantic classes with <code>create_model</code>. Compiled classes are cached per user and rebuilt when the user’s schema collection changes.</p>
+  </section>
+  <section>
+    <h2>LLM nodes</h2>
+    <p>LLM nodes contain no data processing. Structured inputs are serialized to JSON, and files are attached as binary content. All output slots are combined into one Pydantic model with <code>create_model</code> and passed to the pydantic-ai agent as its <code>output_type</code>. The response is validated against that model before it is routed. Calls are traced to the Langfuse project bound to the node or graph.</p>
+  </section>
+  <section>
+    <h2>Testing and profiling</h2>
+    <p>The suite contains 291 tests for the builder, API, repositories and complete pipelines, including maps nested inside subgraphs. Unit tests use in-memory SQLite and a mocked Temporal client. Integration tests run against the Docker Compose stack.</p>
+    <p>A profiling script measures the memory and wall time of a run. It samples <code>memory.current</code> from the worker’s cgroup v2 controller together with any active sandbox containers, and reports the median increase over repeated runs. A warm-up run excludes one-time imports, about 230 MiB for pandas and pyarrow.</p>
+  </section>
+  <section>
+    <h2>Limitations</h2>
+    <ul>
+      <li>Deployment is limited to a single host, with SQLite as the application database.</li>
+      <li>The node library covers triggers, processors, gates, files, databases, HTTP and LLM calls. Third-party service connectors are not included.</li>
+      <li>Terminating a root workflow leaves its child workflows running.</li>
+    </ul>
+  </section>
+  <nav class="next" aria-label="More projects"><a class="p2" href="rubiks-robot.html"><span>Next project</span>Rubik’s cube robot</a></nav>
+</main>
+<footer>
+  <a href="mailto:chiande7@engineering.upenn.edu">chiande7@engineering.upenn.edu</a>
+  <a href="https://github.com/nessuno7">GitHub</a>
+  <a href="https://www.linkedin.com/in/nicola-chiandetti-1a7004351">LinkedIn</a>
+</footer>
+<script>
+(() => {
+  const box = document.querySelector('[data-typecheck]'), out = box.querySelector('[data-out]'), say = box.querySelector('[data-verdict]');
+  const want = { total: 'float' };
+  const options = [{ total: 'float' }, { total: 'str' }, { total: 'list[float]' }, { total: 'float', note: 'str' }, { amount: 'float' }];
+  function check(a, b) {
+    const left = { ...b };
+    for (const [name, type] of Object.entries(a)) {
+      if (!(name in left)) return `${name} (missing on Invoice)`;
+      if (type !== left[name]) return `${name} \u2192 ${type} \u2260 ${left[name]}`;
+      delete left[name];
+    }
+    const extra = Object.keys(left);
+    return extra.length ? `Invoice has extra field(s) ${extra.join(', ')}` : null;
+  }
+  box.addEventListener('change', e => {
+    const given = options[e.target.value], error = check(given, want);
+    out.textContent = Object.entries(given).map(([k, v]) => `${k}: ${v}`).join(', ');
+    box.classList.toggle('bad', !!error);
+    say.textContent = error ? `Schema mismatch at ${error}` : 'Valid edge';
+  });
+})();
+</script>
+</body>
+</html>

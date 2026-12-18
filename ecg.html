@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECG circuit | Nicola Chiandetti</title>
+<meta name="description" content="Three-stage analog ECG front end with an instrumentation amplifier, filtering and a virtual ground.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="p3">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><a href="index.html">Nicola Chiandetti</a></header>
+<main id="main" class="story">
+  <div class="title">
+    <h1>ECG circuit</h1>
+    <p class="lede">Three-stage analog front end for surface ECG signals.</p>
+    <p class="facts">ESE 2150 final project, 2026. Team: Nicola Chiandetti and Varshith Kotagiri. Scope: analog circuit.</p>
+  </div>
+
+  <section>
+    <h2>Overview</h2>
+    <p>The circuit amplifies a surface ECG signal of less than 1 mV by approximately 59 dB and limits its bandwidth to 0.5 to 160 Hz. It consists of an instrumentation amplifier, a low-pass filter with a second gain stage, and a high-pass filter, all referenced to a virtual ground on a single 3.3 V supply.</p>
+    <dl class="stack"><div><dt>Input stage</dt><dd>AD623 instrumentation amplifier</dd></div><div><dt>Filtering</dt><dd>First-order RC low-pass at 159 Hz, high-pass at 0.48 Hz</dd></div><div><dt>Total gain</dt><dd>57 to 60 dB, measured</dd></div><div><dt>Supply</dt><dd>3.3 V single supply, buffered 1.65 V virtual ground</dd></div><div><dt>Instruments</dt><dd>Keysight MSOX4024G oscilloscope, function generator, ECG simulator</dd></div></dl>
+  </section>
+  <figure class="wide schematic"><div class="scroll" tabindex="0" role="group" aria-label="Circuit schematic"><svg viewBox="0 0 760 345" role="img" aria-labelledby="sch-t"><title id="sch-t">Simplified schematic: two electrodes feed an instrumentation amplifier, then a low-pass filter, a second gain stage and a high-pass filter</title><path d="M30 110H110M30 170H110M110 80V200L210 140ZM130 92V50M130 50l3.3333333333333335 -8l6.666666666666667 16l6.666666666666667 -16l6.666666666666667 16l6.666666666666667 -16l6.666666666666667 16l3.3333333333333335 -8M170 50V116M210 140H240M240 140l5.0 -8l10.0 16l10.0 -16l10.0 16l10.0 -16l10.0 16l5.0 -8M300 140H370M320 140V180M306 180H334M306 190H334M320 190V222M308 222h24M313 228h14M370 115V215L460 165ZM460 165H555M490 165V250H450M390 250l5.0 -8l10.0 16l10.0 -16l10.0 16l10.0 -16l10.0 16l5.0 -8M390 250H350M370 190H350V262M350 262l-8 4.166666666666667l16 8.333333333333334l-16 8.333333333333334l16 8.333333333333334l-16 8.333333333333334l16 8.333333333333334l-8 4.166666666666667M350 312V322M338 322h24M343 328h14M555 151V179M565 151V179M565 165H730M620 165V185M620 185l-8 5.0l16 10.0l-16 10.0l16 10.0l-16 10.0l16 10.0l-8 5.0M620 245V262M608 262h24M613 268h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><g fill="currentColor"><circle cx="320" cy="140" r="4"/><circle cx="490" cy="165" r="4"/><circle cx="350" cy="250" r="4"/><circle cx="620" cy="165" r="4"/></g><g class="sch-text"><text x="30" y="98" text-anchor="start">Electrode +</text><text x="30" y="192" text-anchor="start">Electrode −</text><text x="150" y="30" text-anchor="middle">Gain resistor</text><text x="160" y="232" text-anchor="middle">Instrumentation amp</text><text x="270" y="115" text-anchor="middle">Low-pass filter</text><text x="425" y="100" text-anchor="middle">Second gain stage</text><text x="590" y="135" text-anchor="middle">High-pass filter</text><text x="730" y="150" text-anchor="end">Output</text><text x="378" y="145" text-anchor="start">+</text><text x="378" y="195" text-anchor="start">−</text><text x="118" y="115" text-anchor="start">+</text><text x="118" y="175" text-anchor="start">−</text></g></svg></div><figcaption>Simplified schematic. Double-line symbols represent the 1.65 V virtual ground.</figcaption></figure>
+  <section>
+    <h2>Circuit stages</h2>
+    <h3>Stage 1: instrumentation amplifier</h3>
+    <p>The AD623 amplifies the voltage difference between two electrodes and rejects the component common to both, which includes most of the coupled mains interference. Its high input impedance prevents the electrode and skin resistance from attenuating the signal. A single external resistor sets the gain. The calculated gain is 46.5 V/V and the measured gain is 46.1 V/V.</p>
+    <h3>Stage 2: low-pass filter and gain</h3>
+    <p>A first-order RC filter attenuates noise above 159 Hz, followed by a non-inverting amplifier. Filtering before amplification prevents high-frequency noise from using the limited output range.</p>
+    <p>The gain is divided between two stages because electrode contacts add a DC offset that can exceed the ECG amplitude. Applying the full gain in the first stage would amplify this offset into saturation.</p>
+    <h3>Stage 3: high-pass filter</h3>
+    <p>A first-order RC filter at 0.48 Hz removes the DC offset and the baseline drift caused by breathing and movement. The cutoff is kept below the heart rate, 1.33 Hz at 80 bpm, to limit distortion of the low-frequency components of the waveform.</p>
+    <h3>Virtual ground</h3>
+    <p>The ECG signal is bipolar, while the supply provides only positive voltages. A resistive divider sets a 1.65 V midpoint, which serves as the signal reference. An op-amp buffer gives the reference a low output impedance, so load currents do not shift it.</p>
+  </section>
+  <section>
+    <h2>Measurements</h2>
+    <p>Each stage was assembled and tested individually with a sine wave from the function generator. The complete circuit was then tested with an ECG simulator.</p>
+    <div class="scroll"><table><thead><tr><th scope="col">Measurement point</th><th scope="col">Input</th><th scope="col">Gain (V/V)</th><th scope="col">Gain (dB)</th></tr></thead><tbody><tr><th scope="row">Stage 1 output</th><td>Sine wave</td><td>46</td><td>33.3</td></tr><tr><th scope="row">Stage 2 output</th><td>100 Hz</td><td>735</td><td>57.3</td></tr><tr><th scope="row">Stage 2 output</th><td>160 Hz</td><td>600</td><td>55.6</td></tr><tr><th scope="row">Stage 3 output</th><td>100 Hz</td><td>763</td><td>57.6</td></tr><tr><th scope="row">Stage 3 output</th><td>0.5 Hz</td><td>399</td><td>52.0</td></tr><tr><th scope="row">Complete circuit</th><td>Simulated ECG, 80 bpm</td><td>989</td><td>59.9</td></tr><tr><th scope="row">Complete circuit</th><td>Simulated ECG, 180 bpm</td><td>878</td><td>58.9</td></tr></tbody></table></div>
+  </section>
+  <figure class="wide plot"><div class="scroll" tabindex="0" role="group" aria-label="Frequency response chart"><svg viewBox="0 0 820 400" role="img" aria-labelledby="fr-t"><title id="fr-t">Predicted gain by frequency, flat near 59 dB between a few hertz and 50 hertz, with two measured points</title><path d="M62 348.0H800" class="g"/><text x="52" y="353.0" text-anchor="end">30</text><path d="M62 301.1H800" class="g"/><text x="52" y="306.1" text-anchor="end">35</text><path d="M62 254.3H800" class="g"/><text x="52" y="259.3" text-anchor="end">40</text><path d="M62 207.4H800" class="g"/><text x="52" y="212.4" text-anchor="end">45</text><path d="M62 160.6H800" class="g"/><text x="52" y="165.6" text-anchor="end">50</text><path d="M62 113.7H800" class="g"/><text x="52" y="118.7" text-anchor="end">55</text><path d="M62 66.9H800" class="g"/><text x="52" y="71.9" text-anchor="end">60</text><path d="M62 20.0H800" class="g"/><text x="52" y="25.0" text-anchor="end">65</text><path d="M62.0 20V348" class="g"/><text x="62.0" y="370" text-anchor="middle">0.1</text><path d="M246.5 20V348" class="g"/><text x="246.5" y="370" text-anchor="middle">1</text><path d="M431.0 20V348" class="g"/><text x="431.0" y="370" text-anchor="middle">10</text><path d="M615.5 20V348" class="g"/><text x="615.5" y="370" text-anchor="middle">100</text><path d="M800.0 20V348" class="g"/><text x="800.0" y="370" text-anchor="end">1,000</text><path d="M62.0 205.2L66.6 200.7L71.2 196.3L75.8 191.8L80.4 187.4L85.1 183.1L89.7 178.7L94.3 174.4L98.9 170.2L103.5 166.0L108.1 161.8L112.7 157.8L117.4 153.7L122.0 149.8L126.6 145.9L131.2 142.1L135.8 138.3L140.4 134.7L145.0 131.2L149.6 127.7L154.2 124.4L158.9 121.2L163.5 118.1L168.1 115.2L172.7 112.3L177.3 109.6L181.9 107.0L186.5 104.6L191.2 102.3L195.8 100.1L200.4 98.1L205.0 96.1L209.6 94.4L214.2 92.7L218.8 91.2L223.4 89.8L228.1 88.5L232.7 87.3L237.3 86.2L241.9 85.1L246.5 84.2L251.1 83.4L255.7 82.6L260.3 81.9L265.0 81.3L269.6 80.7L274.2 80.2L278.8 79.8L283.4 79.4L288.0 79.0L292.6 78.7L297.2 78.4L301.9 78.1L306.5 77.8L311.1 77.6L315.7 77.4L320.3 77.3L324.9 77.1L329.5 77.0L334.1 76.8L338.8 76.7L343.4 76.6L348.0 76.5L352.6 76.5L357.2 76.4L361.8 76.3L366.4 76.3L371.0 76.2L375.6 76.2L380.3 76.2L384.9 76.1L389.5 76.1L394.1 76.1L398.7 76.1L403.3 76.1L407.9 76.0L412.6 76.0L417.2 76.0L421.8 76.0L426.4 76.0L431.0 76.0L435.6 76.0L440.2 76.1L444.8 76.1L449.4 76.1L454.1 76.1L458.7 76.2L463.3 76.2L467.9 76.2L472.5 76.3L477.1 76.3L481.7 76.4L486.3 76.4L491.0 76.5L495.6 76.6L500.2 76.7L504.8 76.8L509.4 76.9L514.0 77.1L518.6 77.2L523.2 77.4L527.9 77.6L532.5 77.8L537.1 78.0L541.7 78.3L546.3 78.6L550.9 78.9L555.5 79.2L560.2 79.6L564.8 80.1L569.4 80.6L574.0 81.1L578.6 81.7L583.2 82.4L587.8 83.1L592.4 84.0L597.0 84.9L601.7 85.8L606.3 86.9L610.9 88.1L615.5 89.3L620.1 90.7L624.7 92.2L629.3 93.8L634.0 95.6L638.6 97.5L643.2 99.5L647.8 101.6L652.4 103.9L657.0 106.3L661.6 108.8L666.2 111.5L670.9 114.3L675.5 117.2L680.1 120.3L684.7 123.4L689.3 126.7L693.9 130.1L698.5 133.6L703.1 137.2L707.8 140.9L712.4 144.7L717.0 148.6L721.6 152.5L726.2 156.5L730.8 160.6L735.4 164.7L740.0 168.9L744.6 173.1L749.3 177.4L753.9 181.7L758.5 186.1L763.1 190.5L767.7 194.9L772.3 199.4L776.9 203.8L781.5 208.3L786.2 212.8L790.8 217.4L795.4 221.9L800.0 226.5" class="c"/><circle cx="191.0" cy="141.8" r="7" class="m"/><text x="203.0" y="157.8" class="k" text-anchor="start">52.0 dB at 0.5 Hz</text><circle cx="615.5" cy="89.3" r="7" class="m"/><text x="605.5" y="117.3" class="k" text-anchor="end">57.6 dB at 100 Hz</text><text x="431.0" y="394" text-anchor="middle">Frequency (Hz)</text><text x="70" y="36">Gain (dB)</text></svg></div><figcaption>Calculated response of the two filters, normalized to the 100 Hz measurement, with the measured values for the complete circuit.</figcaption></figure>
+  <section>
+    <h2>Analysis</h2>
+    <ul>
+      <li><b>Low-pass response.</b> A first-order filter at 159 Hz has a calculated attenuation of 1.6 dB between 100 Hz and 160 Hz. The measured value is 1.7 dB.</li>
+      <li><b>Midband gain.</b> The filter attenuates the 100 Hz test signal by 1.4 dB, which gives a midband gain of 59 dB. This agrees with the 58.9 and 59.9 dB measured with the ECG simulator.</li>
+      <li><b>High-pass response.</b> The gain at 0.5 Hz is 7 dB below midband, compared with a calculated 2.8 dB. The measured cutoff is therefore close to 1 Hz. Capacitor tolerance accounts for part of the difference. A frequency sweep around the cutoff with measured component values would isolate the remainder.</li>
+    </ul>
+  </section>
+  <figure class="wide"><img loading="lazy" src="assets/ecg-scope.jpg" width="1400" height="1050" alt="Oscilloscope with a faint yellow input trace above a large green heartbeat trace"><figcaption>ECG simulator at 180 bpm. Input (yellow): 0.44 mV peak to peak. Output (green): 382 mV peak to peak.</figcaption></figure>
+  <div class="wide pair"><figure><img loading="lazy" src="assets/ecg-response.jpg" width="1200" height="900" alt="Oscilloscope frequency response plot showing a flat gain near 33 dB"><figcaption>Stage 1 frequency response: 33.0 dB at 10 Hz and 33.2 dB at 1 kHz.</figcaption></figure><figure><img loading="lazy" src="assets/ecg-board.jpg" width="1200" height="1600" alt="The ECG circuit on a breadboard"><figcaption>Breadboard assembly.</figcaption></figure></div>
+  <section>
+    <h2>Electrode test</h2>
+    <p>With electrodes in place of the simulator, the output contained significant 60 Hz interference, and contact with the leads drove it into saturation.</p>
+    <p>The 60 Hz component lies inside the passband, so its rejection depends entirely on the common-mode rejection of the instrumentation amplifier. This is degraded by unequal electrode contact impedance. A 60 Hz notch filter or a driven reference electrode would improve rejection.</p>
+  </section>
+  <nav class="next" aria-label="More projects"><a class="p4" href="la-businesses.html"><span>Next project</span>LA business survival</a></nav>
+</main>
+<footer>
+  <a href="mailto:chiande7@engineering.upenn.edu">chiande7@engineering.upenn.edu</a>
+  <a href="https://github.com/nessuno7">GitHub</a>
+  <a href="https://www.linkedin.com/in/nicola-chiandetti-1a7004351">LinkedIn</a>
+</footer>
+</body>
+</html>

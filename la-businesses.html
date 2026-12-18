@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LA business survival | Nicola Chiandetti</title>
+<meta name="description" content="Five-year business survival in Los Angeles: geocoding pipeline and classification models.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="p4">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><a href="index.html">Nicola Chiandetti</a></header>
+<main id="main" class="story">
+  <div class="title">
+    <h1>LA business survival</h1>
+    <p class="lede">Geocoding pipeline and survival classification for 1.67 million business records.</p>
+    <p class="facts">CIS 5450 final project, 2026. Team: Nicola Chiandetti (data pipeline and modeling), <a href="https://github.com/FlandiaYingman">Harry Li</a>, <a href="https://github.com/MannyLevine">Manny Levine</a> and <a href="https://github.com/tominekan">Tomi Adenekan</a>.</p>
+    <a class="go" href="https://github.com/nessuno7/cis-5450-final-project">Notebook and results</a>
+  </div>
+
+  <section>
+    <h2>Overview</h2>
+    <p>The project predicts whether a Los Angeles business remains open for more than five years, using its location and opening year. A DuckDB and Polars pipeline joins 1.67 million business records with 1.04 million city addresses to produce 274,668 geocoded records. Three classifiers were compared, with a best ROC-AUC of 0.637.</p>
+    <dl class="stack"><div><dt>Data pipeline</dt><dd>DuckDB SQL, Polars, regular expressions, LA open data API</dd></div><div><dt>Models</dt><dd>scikit-learn, imbalanced-learn, PyTorch</dd></div><div><dt>Statistics</dt><dd>statsmodels OLS, stratified cross-validation, bootstrap confidence intervals</dd></div><div><dt>Mapping</dt><dd>Folium, GeoJSON, hexagonal binning</dd></div></dl>
+  </section>
+  <figure class="wide"><img loading="lazy" src="assets/la-map.png" width="1333" height="674" alt="Two maps of Los Angeles: business density, and the share of businesses that have closed"><figcaption>Business density on a log scale (left) and closure rate for hexagons with at least 50 businesses (right).</figcaption></figure>
+  <section>
+    <h2>Data pipeline</h2>
+    <ol class="steps"><li><h3>Filtering, DuckDB</h3><p>Records are restricted to cities in Los Angeles County with valid dates and an opening year from 2000 to 2015. This reduces 1.67 million rows to 405,377.</p></li><li><h3>Address parsing, Polars</h3><p>A regular expression extracts the house number, fraction, direction, street name and street type. Polars evaluates it in parallel across CPU cores.</p></li><li><h3>Normalization</h3><p>Street types and directions are mapped to the abbreviations used in the city address database.</p></li><li><h3>Exact join</h3><p>Businesses are matched on street name, house number and street type.</p></li><li><h3>Nearest-number join</h3><p>Unmatched businesses are assigned the closest house number on the same street.</p></li><li><h3>Feature join</h3><p>Census indicators are added by council district.</p></li></ol>
+    <figure class="code"><pre tabindex="0"><code>ADDRESS_PATTERN = (
+    rf&quot;^\s*(\d+)&quot;                      # house number
+    rf&quot;(?:\s+(\d+/\d+))?&quot;              # fraction
+    rf&quot;\s+(?:({_dir_pattern})\s+)?&quot;    # direction
+    rf&quot;(.+?)\s+&quot;                       # street name
+    rf&quot;({_type_pattern})&quot;              # street type
+    ...
+)</code></pre><figcaption>Alternatives are sorted by length, so <code>NORTHEAST</code> is matched before <code>NORTH</code>.</figcaption></figure>
+    <figure class="code"><pre tabindex="0"><code>SELECT DISTINCT ON (n.id) n.*, a.lat, a.lon, &#x27;closest&#x27; AS match_type
+FROM not_matched AS n
+INNER JOIN adresses_db AS a ON a.street_name = n.street_name
+ORDER BY n.id,
+         ABS(CAST(n.house_number AS INT) - CAST(a.house_number AS INT))</code></pre><figcaption>Nearest-number join, condensed.</figcaption></figure>
+    <h3>Missing coordinates</h3>
+    <p>Records without coordinates were excluded after a bias check. Their five-year survival rate is 49.5%, compared with 54.7% for geocoded records.</p>
+  </section>
+  <section>
+    <h2>Target definition</h2>
+    <p>The source data contains a closure flag, but businesses that are still open are right-censored and older businesses have had more time to close. The closure rate ranges from 54% to 83% by opening year, so a classifier trained on this flag would learn business age.</p>
+    <p>The target was defined as a duration of more than 1,826 days. Restricting the data to opening years from 2000 to 2015 gives every business at least five years of observation. The survival rate by opening year then ranges from 45% to 63%.</p>
+  </section>
+  <figure class="wide"><img loading="lazy" src="assets/la-target.png" width="1589" height="489" alt="Bar charts by opening year: closure rate falls steadily for newer businesses, while five-year survival stays roughly level"><figcaption>Closure rate (left) and five-year survival rate (right) by opening year.</figcaption></figure>
+  <section>
+    <h2>Exploratory analysis</h2>
+    <p>Survival rates differ between council districts. Six census indicators were tested as explanatory variables: income, poverty, education, language, vacant housing and families with young children. In a multivariate OLS regression over 15 districts, R² is 0.29, adjusted R² is −0.25, and all 95% confidence intervals include zero.</p>
+    <p>District-level indicators were therefore insufficient, and latitude and longitude were added as model features.</p>
+  </section>
+  <figure class="chart wide"><h3>Five-year survival rate by council district (%)</h3><ol class="hist d15"><li><b>65</b><i class=few style="height:169px"></i><span>6</span></li><li><b>61</b><i style="height:159px"></i><span>5</span></li><li><b>59</b><i style="height:153px"></i><span>7</span></li><li><b>57</b><i style="height:148px"></i><span>2</span></li><li><b>55</b><i style="height:143px"></i><span>11</span></li><li><b>54</b><i style="height:140px"></i><span>13</span></li><li><b>54</b><i style="height:140px"></i><span>14</span></li><li><b>52</b><i style="height:135px"></i><span>1</span></li><li><b>52</b><i style="height:135px"></i><span>8</span></li><li><b>51</b><i style="height:133px"></i><span>15</span></li><li><b>50</b><i style="height:130px"></i><span>10</span></li><li><b>47</b><i style="height:122px"></i><span>3</span></li><li><b>45</b><i style="height:117px"></i><span>4</span></li><li><b>44</b><i style="height:114px"></i><span>9</span></li><li><b>26</b><i class=few style="height:68px"></i><span>12</span></li></ol><figcaption>Districts 6 and 12 (gray) contain 23 and 19 businesses.</figcaption></figure>
+  <div class="wide pair even"><figure><img loading="lazy" src="assets/la-correlation.png" width="658" height="589" alt="Correlation heatmap between six census features and four business outcomes"><figcaption>Pearson correlation and p-value for each census indicator and outcome. One of 24 is below 0.05.</figcaption></figure><figure><img loading="lazy" src="assets/la-coefficients.png" width="889" height="489" alt="Regression coefficients with confidence intervals that all cross zero"><figcaption>Standardized OLS coefficients with 95% confidence intervals.</figcaption></figure></div>
+  <section>
+    <h2>Models</h2>
+    <p>Regression on business duration was evaluated first, with linear regression, a random forest and a PyTorch network with categorical embeddings. None improved meaningfully on the training mean, so the task was reformulated as binary classification. All classifiers use the same stratified 80/20 split.</p>
+    <h3>Logistic regression</h3>
+    <p>Baseline model with standardized numeric features, one-hot encoded districts and balanced class weights. The L1 penalty sets the coefficients of uninformative features to zero. The model is linear in latitude and longitude, so it cannot represent local clusters.</p>
+    <h3>Random forest</h3>
+    <p>100 trees with a maximum depth of 20 and four candidate features per split. Successive splits on latitude and longitude partition the city into local regions. A minimum of 100 samples per leaf limits overfitting to individual addresses.</p>
+    <h3>Gradient boosting with SMOTE</h3>
+    <p>Histogram-based gradient boosting, tuned with a randomized search over learning rate, iterations, depth, leaf size and L2 regularization. SMOTE oversamples the minority class inside an imbalanced-learn pipeline, so synthetic samples are created only from training folds and do not leak into validation data.</p>
+  </section>
+  <div class="wide split"><figure class="chart"><h3>ROC-AUC on the test set</h3><dl><div><dt>Logistic regression</dt><dd><i style="width:calc((100% - 90px) * 0.3212)"></i><b>0.544</b></dd></div><div><dt>Random forest</dt><dd><i style="width:calc((100% - 90px) * 0.9489)"></i><b>0.630</b></dd></div><div class=final><dt>Gradient boosting</dt><dd><i style="width:calc((100% - 90px) * 1.0000)"></i><b>0.637</b></dd></div></dl><figcaption>Bar length represents ROC-AUC above 0.5.</figcaption></figure>
+  <div><h2>Results</h2><div class="scroll"><table><thead><tr><th scope="col">Comparison</th><th scope="col">ΔAUC, 95% CI</th></tr></thead><tbody><tr><th scope="row">Forest, logistic</th><td>+0.081 to +0.091</td></tr><tr><th scope="row">Boosting, logistic</th><td>+0.087 to +0.098</td></tr><tr><th scope="row">Boosting, forest</th><td>+0.004 to +0.009</td></tr></tbody></table></div><p>Intervals were computed from 1,000 paired bootstrap samples of the test set. In the random forest, coordinates account for 60% of feature importance and opening year for 25%.</p></div></div>
+  <section>
+    <h2>Limitations</h2>
+    <ul>
+      <li>Business type was excluded because the industry field is frequently empty.</li>
+      <li>The random split places neighboring businesses in both training and test sets. Spatial cross-validation would give a stricter estimate.</li>
+      <li>A Cox proportional hazards model would use censored observations directly.</li>
+    </ul>
+  </section>
+  <nav class="next" aria-label="More projects"><a class="p5" href="order-book.html"><span>Next project</span>Limit order book</a></nav>
+</main>
+<footer>
+  <a href="mailto:chiande7@engineering.upenn.edu">chiande7@engineering.upenn.edu</a>
+  <a href="https://github.com/nessuno7">GitHub</a>
+  <a href="https://www.linkedin.com/in/nicola-chiandetti-1a7004351">LinkedIn</a>
+</footer>
+</body>
+</html>

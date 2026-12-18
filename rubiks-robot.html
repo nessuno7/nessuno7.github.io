@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rubik’s cube robot | Nicola Chiandetti</title>
+<meta name="description" content="Rubik’s cube robot: C++ solver, six stepper motors, A4988 drivers and 3D-printed couplings.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="p2">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><a href="index.html">Nicola Chiandetti</a></header>
+<main id="main" class="story">
+  <div class="title">
+    <h1>Rubik’s cube robot</h1>
+    <p class="lede">Cube-solving robot with a C++ solver and six stepper motors.</p>
+    <p class="facts">Individual project, 2023 to 2024.</p>
+    <a class="go" href="https://github.com/nessuno7/Rubik-s-cube-solving-machine">Source code, CAD files and schematic</a>
+  </div>
+
+  <section>
+    <h2>Overview</h2>
+    <p>The robot solves a 3×3 Rubik’s cube with six stepper motors, one per face. A C++ program computes the solution from the sticker colors. An Arduino Mega parses the move sequence and generates the step signals for the motor drivers.</p>
+    <dl class="stack"><div><dt>Solver</dt><dd>C++, breadth-first search, CFOP method, two-look OLL and PLL</dd></div><div><dt>Control</dt><dd>Arduino Mega 2560, serial input, step and direction signals, acceleration ramp</dd></div><div><dt>Electronics</dt><dd>Six NEMA 17 stepper motors, six A4988 drivers, 12 V 10 A supply</dd></div><div><dt>Mechanics</dt><dd>LEGO Technic frame, PLA couplings designed in Fusion 360</dd></div></dl>
+  </section>
+  <figure class="wide"><video controls playsinline muted preload="none" width="1280" height="720" poster="assets/robot-solve.jpg" aria-label="The robot solving a scrambled cube"><source src="assets/robot-solve.mp4" type="video/mp4"></video><figcaption>Complete solve from a scrambled state, 20 seconds. No audio.</figcaption></figure>
+  <section class="wide cubebox" data-cube hidden>
+    <div class="cube-view" aria-hidden="true"></div>
+    <div class="cube-side">
+      <h2>Solver playback</h2>
+      <p>Recorded output of the C++ solver for 40 random scrambles. The view can be rotated by dragging.</p>
+      <div class="buttons"><button type="button" data-solve>Solve</button><button type="button" class="plain" data-new>New scramble</button></div>
+      <p class="cube-status" role="status"></p>
+      <p class="cube-count"></p>
+      <ol class="cube-stages"><li>White cross</li><li>First two layers</li><li>Last layer orientation</li><li>Last layer permutation</li></ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>Solver</h2>
+    <p>The solver follows CFOP: cross, first two layers (F2L), orientation of the last layer (OLL) and permutation of the last layer (PLL). The state space of the full cube, about 4.3 × 10<sup>19</sup> positions, rules out a direct search. Each CFOP stage is small enough to search or to match against stored sequences.</p>
+    <h3>Cube representation</h3>
+    <p>Two representations are used. <code>Cube</code> stores the 48 movable stickers as a character array, and each face turn is a set of index permutations. <code>F2L</code> stores 8 corner and 12 edge pieces with their colors and solved positions. Goal states use a wildcard value for pieces that are not constrained, so one comparison function serves every partial goal.</p>
+    <h3>Stage 1: cross</h3>
+    <p>The four cross edges are solved one at a time with breadth-first search. Each goal includes the edges already placed. Breadth-first search guarantees the shortest sequence for each edge.</p>
+    <figure class="code"><pre tabindex="0"><code>while (goal_found == false) {
+    if (check_cross_goals(frontier.front(), goal) == true) {
+        ...
+    }
+    else {
+        if (frontier.front().moves.size() &lt; 5) {  // max depth of 4 moves
+            frontier.front().return_possible_states(&amp;frontier);
+        }
+        frontier.pop();
+    }
+}</code></pre><figcaption><code>cross_goals.cpp</code>, trimmed.</figcaption></figure>
+    <p>There are 18 moves: six faces, each turned clockwise, counterclockwise or by 180 degrees. Consecutive turns of the same face are pruned, which reduces the branching factor to 15 after the first move. A search to depth four generates about 65,000 states.</p>
+    <h3>Stage 2: first two layers</h3>
+    <p>The four corner and edge pairs are solved in sequence, each in three steps:</p>
+    <ol class="steps"><li><h3>Corner search</h3><p>Breadth-first search places the corner in a fixed set-up position without disturbing solved pieces.</p></li><li><h3>Edge search</h3><p>A second search brings the matching edge to any of five set-up positions. Accepting several goals reduces the search depth.</p></li><li><h3>Insertion</h3><p>The resulting pattern is identified, and the stored sequence for it inserts the pair.</p></li></ol>
+    <h3>Stage 3: orientation</h3>
+    <p>Two-look OLL orients the edges of the last layer and then the corners. The case is identified from the number and position of yellow stickers on the top face, and the matching sequence is applied. Two-look OLL and PLL replace the 78 sequences of full CFOP with a small set, at the cost of a longer solution.</p>
+    <h3>Stage 4: permutation</h3>
+    <p>Two-look PLL positions the corners and then the edges. Every stored sequence is tested with each of the four top-layer alignments before and after it. The first combination that reaches the goal is selected.</p>
+    <h3>Move reduction and verification</h3>
+    <p>The stages are concatenated and redundant moves are removed: <code>R r</code> cancels, <code>R R</code> becomes <code>2R</code>, and <code>R 2R</code> becomes <code>r</code>. The final sequence is applied to the original state and compared with the solved cube before it is printed.</p>
+  </section>
+  <div class="wide split"><figure class="chart"><h3>Solution length for 300 random scrambles</h3><ol class="hist"><li><b>2</b><i style="height:3px"></i><span>40s</span></li><li><b>2</b><i style="height:3px"></i><span>50s</span></li><li><b>24</b><i style="height:41px"></i><span>60s</span></li><li><b>54</b><i style="height:93px"></i><span>70s</span></li><li><b>105</b><i style="height:180px"></i><span>80s</span></li><li><b>99</b><i style="height:170px"></i><span>90s</span></li><li><b>13</b><i style="height:22px"></i><span>100s</span></li><li><b>1</b><i style="height:2px"></i><span>110s</span></li></ol><figcaption>Number of solutions by length in moves, grouped by ten.</figcaption></figure><div><h2>Solver results</h2><div class="scroll"><table><thead><tr><th scope="col">Metric</th><th scope="col">Value</th></tr></thead><tbody><tr><th scope="row">Scrambles tested</th><td>300</td></tr><tr><th scope="row">Solved</th><td>300</td></tr><tr><th scope="row">Mean length</th><td>85 moves</td></tr><tr><th scope="row">Range</th><td>45 to 114 moves</td></tr><tr><th scope="row">Median run time</th><td>0.09 s</td></tr></tbody></table></div><p>Each solution was verified with an independent cube simulator.</p></div></div>
+
+  <section>
+    <h2>Motion control</h2>
+    <p>The move sequence is entered through the serial monitor as text, for example <code>R U r 2F</code>. Uppercase letters are clockwise quarter turns, lowercase letters are counterclockwise, and a leading 2 marks a half turn. The Arduino parses the string into an array and executes the moves in order.</p>
+    <div class="scroll"><table><thead><tr><th scope="col">Move</th><th scope="col">Steps</th><th scope="col">Step period</th><th scope="col">Duration</th></tr></thead><tbody><tr><th scope="row">Quarter turn</th><td>50</td><td>2.50 ms falling to 1.52 ms</td><td>100 ms</td></tr><tr><th scope="row">Half turn</th><td>100</td><td>2.00 ms, constant</td><td>200 ms</td></tr><tr><th scope="row">Pause between moves</th><td></td><td></td><td>100 ms</td></tr><tr><th scope="row">Pause between opposite faces</th><td></td><td></td><td>None</td></tr></tbody></table></div>
+    <p>Quarter turns use a linear acceleration ramp. The delay between signal edges falls by 10 µs per step, which lowers the torque needed to start the motor and reduces the risk of missed steps:</p>
+    <figure class="code"><pre tabindex="0"><code>int acceleration_delay(int i) {   // i: step index, 0 to 49
+    return 1250 - i * 10;         // microseconds
+}</code></pre><figcaption><code>arduino_code.ino</code>. The delay is applied twice per step.</figcaption></figure>
+    <p>The pause between moves lets a face settle before an adjacent face turns. Opposite faces do not share pieces, so no pause is needed between them. The calculated execution time for an average solution is 18 seconds.</p>
+  </section>
+
+  <section>
+    <h2>Electronics</h2>
+    <p>Each motor is controlled by its own A4988 driver. The drivers share a 12 V motor supply and a 5 V logic supply from the Arduino.</p>
+  </section>
+  <figure class="wide schem"><img class="framed" loading="lazy" src="assets/robot-schematic.png" width="1500" height="1801" alt="Schematic of six A4988 drivers, each wired to a stepper motor, and the 12 volt motor supply with a capacitor per driver"><figcaption>Driver connections and 12 V motor supply.</figcaption></figure>
+  <div class="scroll wide"><table class="left choices"><thead><tr><th scope="col">Part</th><th scope="col">Specification</th><th scope="col">Function</th></tr></thead><tbody><tr><th scope="row">Motors</th><td>Six NEMA 17 steppers, 1.8° per step, 0.59 Nm</td><td>Open-loop positioning: 50 full steps equal exactly 90°. One motor per face removes the need to regrip or rotate the cube.</td></tr><tr><th scope="row">Drivers</th><td>Six A4988</td><td>Two control pins per motor, step and direction, for 12 digital pins in total. Integrated current regulation.</td></tr><tr><th scope="row">Motor supply</th><td>12 V, 10 A</td><td>Supply voltage well above the 2.8 V coil rating, for fast current rise. Capacity for all six motors energized at once.</td></tr><tr><th scope="row">Logic supply</th><td>5 V from the Arduino</td><td>Separated from the motor supply to isolate the controller from switching noise.</td></tr><tr><th scope="row">Decoupling</th><td>100 µF, 16 V per driver</td><td>Absorbs voltage spikes on the motor supply that can exceed the driver’s rating.</td></tr><tr><th scope="row">Current limit</th><td>1.5 to 1.8 A</td><td>Set by potentiometer on each driver, below the motor’s 2 A rating.</td></tr><tr><th scope="row">Assembly</th><td>Breadboard</td><td>Lower cost than a manufactured PCB for a single unit.</td></tr></tbody></table></div>
+  <section>
+    <h3>Power budget</h3>
+    <p>The drivers remain enabled between moves, so idle motors hold their faces in position. The supply is therefore sized for six energized motors. With two phases at 1.8 A and a phase resistance of 1.4 Ω:</p>
+    <p class="formula">P = 6 × 2 × I²R = 6 × 2 × 1.8² × 1.4 = 54 W</p>
+    <p>The supply is rated for 120 W, a margin of 2.2.</p>
+    <h3>Supply voltage</h3>
+    <p>Each phase has an inductance of 3 mH. The time for the current to reach 1.8 A from a 12 V supply is:</p>
+    <p class="formula">t = −(L/R) ln(1 − IR/V) = 0.5 ms</p>
+    <p>The shortest step period is 1.52 ms, so full current is reached in every step. The A4988 then limits the current by switching the output, which allows a 12 V supply to drive a coil rated for 2.8 V.</p>
+  </section>
+  <figure class="wide"><img loading="lazy" src="assets/robot-motors.jpg" width="999" height="568" alt="Six stepper motors wired to drivers on breadboards and an Arduino Mega"><figcaption>Motors, drivers and controller before installation in the frame.</figcaption></figure>
+
+  <section>
+    <h2>Mechanics</h2>
+    <p>A LEGO Technic frame positions the six motors around the cube. Two couplings, designed in Fusion 360 and printed in PLA, transmit the torque:</p>
+    <ul>
+      <li><b>Motor coupling.</b> Fits the 5 mm motor shaft and ends in a square drive. Printed over length and cut to fit the frame.</li>
+      <li><b>Cube socket.</b> Square receptacle fixed to the center piece of each face. Designed for the original cube model and bonded with cyanoacrylate after a change of cube.</li>
+    </ul>
+  </section>
+  <div class="wide trio"><figure><img loading="lazy" src="assets/robot-cad.jpg" width="700" height="622" alt="CAD model of the square socket"><figcaption>Cube socket, Fusion 360 model.</figcaption></figure><figure><img loading="lazy" src="assets/robot-socket.jpg" width="452" height="434" alt="The printed socket on the center of a cube face"><figcaption>Socket installed on a center piece.</figcaption></figure><figure><img loading="lazy" src="assets/robot-shaft.jpg" width="561" height="432" alt="The printed coupling mounted on a stepper motor"><figcaption>Coupling installed on a motor.</figcaption></figure></div>
+  <section>
+    <h3>Frame development</h3>
+    <p>The final frame is the third version. The first prototype enclosed the cube in a bolted frame with smaller motors. The second moved to LEGO Technic, which allowed the structure to be reconfigured, and was then rebuilt around the NEMA 17 motors.</p>
+  </section>
+  <div class="wide trio tall"><figure><img loading="lazy" src="assets/robot-first-design.jpg" width="750" height="900" alt="First prototype: a white bolted frame around a cube, with small motors on the sides"><figcaption>First prototype.</figcaption></figure><figure><img loading="lazy" src="assets/robot-first-lego.jpg" width="750" height="900" alt="Second version: a tall LEGO Technic frame without the final motors"><figcaption>First LEGO Technic frame.</figcaption></figure><figure><img loading="lazy" src="assets/robot.jpg" width="2000" height="1500" alt="Final robot with NEMA 17 motors, wiring and laptop"><figcaption>Final version.</figcaption></figure></div>
+  <section>
+    <h2>Limitations</h2>
+    <ul>
+      <li>Sticker colors are entered manually, and the solution is transferred through the serial monitor.</li>
+      <li>Motor control is open loop, so a missed step is not detected.</li>
+      <li>The breadth-first search does not track visited states, so some positions are expanded more than once.</li>
+    </ul>
+  </section>
+  <nav class="next" aria-label="More projects"><a class="p3" href="ecg.html"><span>Next project</span>ECG circuit</a></nav>
+</main>
+<footer>
+  <a href="mailto:chiande7@engineering.upenn.edu">chiande7@engineering.upenn.edu</a>
+  <a href="https://github.com/nessuno7">GitHub</a>
+  <a href="https://www.linkedin.com/in/nicola-chiandetti-1a7004351">LinkedIn</a>
+</footer>
+<script src="cube-runs.js"></script>
+<script src="cube.js"></script>
+</body>
+</html>

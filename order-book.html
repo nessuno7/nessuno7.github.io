@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limit order book | Nicola Chiandetti</title>
+<meta name="description" content="C++20 limit order book and matching engine with zero heap allocations and 0.85 microsecond p99.99 latency.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="p5">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><a href="index.html">Nicola Chiandetti</a></header>
+<main id="main" class="story">
+  <div class="title">
+    <h1>Limit order book</h1>
+    <p class="lede">Low-latency matching engine with a zero-allocation order book.</p>
+    <p class="facts">Individual project, 2026.</p>
+    <a class="go" href="https://github.com/nessuno7/limit-order-book">Source code, design document and benchmarks</a>
+  </div>
+
+  <section>
+    <h2>Overview</h2>
+    <p>The engine matches buy and sell orders by price-time priority in three market types: continuous double auction, uniform-price call auction and pay-as-bid call auction. A reference implementation in Python defines the behavior. The C++ implementation includes <code>FastBook</code>, a continuous order book designed for low tail latency that performs no heap allocation after construction.</p>
+    <dl class="stack"><div><dt>Languages</dt><dd>C++20, Python</dd></div><div><dt>Order types</dt><dd>Limit, market, GTC, IOC, FOK, cancel, modify</dd></div><div><dt>Measurement</dt><dd>Fenced <code>rdtsc</code>, Google Benchmark, sampling profiler, allocation counter</dd></div><div><dt>Verification</dt><dd>Differential fuzzing, mutation testing, invariant tests</dd></div><div><dt>Build</dt><dd>CMake, GNU make</dd></div></dl>
+  </section>
+  <div class="wide split"><figure class="chart"><h3>p99.99 latency</h3><dl><div><dt>Original (std::map)</dt><dd><i style="width:calc((100% - 90px) * 1.0000)"></i><b>9.63 µs</b></dd></div><div><dt>MapBook (pooled order storage)</dt><dd><i style="width:calc((100% - 90px) * 0.2372)"></i><b>2.28 µs</b></dd></div><div class=final><dt>FastBook (array ladder)</dt><dd><i style="width:calc((100% - 90px) * 0.0885)"></i><b>0.85 µs</b></dd></div></dl><figcaption>Measured with about 5,000 resting orders.</figcaption></figure><div><h2>Design target</h2><p>The design minimizes 99.99th-percentile latency. Profiling of the original implementation, based on <code>std::map</code>, <code>std::deque</code> and <code>std::unordered_map</code>, attributed 41% of run time to the heap. Allocation cost is low on average but has a long tail, so every structure on the hot path was replaced with a preallocated one.</p></div></div>
+  <figure class="wide archfig"><div class="scroll" tabindex="0" role="group" aria-label="FastBook memory layout"><svg class="arch" viewBox="0 0 1000 330" role="img" aria-labelledby="lad-t"><title id="lad-t">FastBook layout: a bitmap marks non-empty price levels, the level array stores head, tail and total quantity, and orders sit in a preallocated pool linked by slot index</title><defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#14213d"/></marker></defs>
+<text x="10" y="24" class="t">Bitmap, one bit per price</text><rect x="10" y="36" width="46" height="36" class="on"/><text x="33" y="60" class="t" text-anchor="middle" fill-opacity=1>1</text><rect x="56" y="36" width="46" height="36" class="on"/><text x="79" y="60" class="t" text-anchor="middle" fill-opacity=1>1</text><rect x="102" y="36" width="46" height="36" class=""/><text x="125" y="60" class="t" text-anchor="middle" >0</text><rect x="148" y="36" width="46" height="36" class=""/><text x="171" y="60" class="t" text-anchor="middle" >0</text><rect x="194" y="36" width="46" height="36" class="on"/><text x="217" y="60" class="t" text-anchor="middle" fill-opacity=1>1</text><rect x="240" y="36" width="46" height="36" class=""/><text x="263" y="60" class="t" text-anchor="middle" >0</text><rect x="286" y="36" width="46" height="36" class=""/><text x="309" y="60" class="t" text-anchor="middle" >0</text><rect x="332" y="36" width="46" height="36" class="on"/><text x="355" y="60" class="t" text-anchor="middle" fill-opacity=1>1</text>
+<text x="10" y="122" class="t">Price ladder, a flat array</text><rect x="10" y="134" width="92" height="66" class=""/><text x="20" y="158" class="t">10,001</text><text x="20" y="180" class="s">head, tail</text><rect x="102" y="134" width="92" height="66" class="hi"/><text x="112" y="158" class="t">10,002</text><text x="112" y="180" class="s">head, tail</text><rect x="194" y="134" width="92" height="66" class=""/><text x="204" y="158" class="t">10,003</text><text x="204" y="180" class="s">empty</text><rect x="286" y="134" width="92" height="66" class=""/><text x="296" y="158" class="t">10,004</text><text x="296" y="180" class="s">empty</text>
+<text x="470" y="122" class="t">Order pool, allocated once</text><rect x="470" y="134" width="86" height="66" class="hi"/><text x="480" y="158" class="t">slot 0</text><text x="480" y="180" class="s">order 41</text><rect x="556" y="134" width="86" height="66" class=""/><text x="566" y="158" class="t">slot 1</text><text x="566" y="180" class="s">free</text><rect x="642" y="134" width="86" height="66" class="hi"/><text x="652" y="158" class="t">slot 2</text><text x="652" y="180" class="s">order 57</text><rect x="728" y="134" width="86" height="66" class=""/><text x="738" y="158" class="t">slot 3</text><text x="738" y="180" class="s">free</text><rect x="814" y="134" width="86" height="66" class="hi"/><text x="824" y="158" class="t">slot 4</text><text x="824" y="180" class="s">order 63</text><rect x="900" y="134" width="86" height="66" class=""/><text x="910" y="158" class="t">slot 5</text><text x="910" y="180" class="s">free</text>
+<path d="M148 200V236H513V202" class="l" marker-end="url(#ah)"/><path d="M530 200V262H685V202" class="l" marker-end="url(#ah)"/><path d="M702 200V262H857V202" class="l" marker-end="url(#ah)"/>
+<text x="250" y="256" class="s">head: oldest order</text><text x="585" y="282" class="s">next</text><text x="757" y="282" class="s">next</text>
+<text x="10" y="318" class="s">Each price level stores the head and tail slots of its queue. Orders are linked by 32-bit slot indices.</text></svg></div><figcaption><code>FastBook</code> memory layout with example values.</figcaption></figure>
+  <section>
+    <h2>Data structures</h2>
+    <h3>Price ladder</h3>
+    <p>Price levels are stored in a contiguous array indexed by <code>price - minPrice</code>. This replaces <code>std::map</code>, where a lookup follows several pointers and each new price allocates a node. The array requires a fixed price range and uses 16 bytes per tick on each side.</p>
+    <h3>Occupancy bitmap</h3>
+    <p>One bit per level records whether the level contains orders. When the best level empties, the next one is found with <code>std::countr_zero</code> for asks or <code>std::countl_zero</code> for bids, which covers 64 levels per word.</p>
+    <figure class="code"><pre tabindex="0"><code>std::uint64_t word = bits[w] &amp; (~std::uint64_t{0} &lt;&lt; (from &amp; 63));
+for (;;) {
+    if (word != 0) return (w &lt;&lt; 6) + std::countr_zero(word);
+    if (++w == bits.size()) return NONE;
+    word = bits[w];
+}</code></pre><figcaption>Search for the next ask level, <code>FastBook.h</code>, trimmed.</figcaption></figure>
+    <h3>Order queues</h3>
+    <p>Orders at the same price form an intrusive doubly linked list: each order node contains the slot indices of its neighbors. Cancellation from any position is O(1), compared with a linear search in <code>std::deque</code>. Each level also stores its total quantity, so the feasibility of a fill-or-kill order is evaluated per level instead of per order.</p>
+    <h3>Order pool</h3>
+    <p>Order nodes are allocated once at construction. A LIFO free list returns the most recently released slot first, because it is the most likely to remain in cache.</p>
+    <h3>Order index</h3>
+    <p>Order IDs are mapped to slots by a hash table with open addressing and linear probing, at a maximum load factor of 0.5. Collisions are resolved in adjacent memory, and no node is allocated per entry as in <code>std::unordered_map</code>. Deletion uses backward shifting instead of tombstones, so probe lengths do not grow as orders are added and removed.</p>
+    <h3>Hash function</h3>
+    <p>IDs are mixed with the splitmix64 finalizer. Identity hashing increased throughput by 33% in testing, but IDs chosen with a fixed stride can all collide and degrade lookups to a linear scan. The mixing function was retained for this reason.</p>
+    <h3>Numeric types</h3>
+    <p>Prices are integer ticks, because floating-point values are not reliable as level keys. Quantities are signed 64-bit integers, so an over-subtraction produces a detectable negative value instead of wrapping.</p>
+    <h3>Threading</h3>
+    <p>The engine is single-threaded. Matching is sequential, since each order depends on the state left by the previous one, and one thread per instrument avoids locking and keeps execution deterministic.</p>
+  </section>
+  <section>
+    <h2>Matching algorithm</h2>
+    <ol class="steps"><li><h3>Validation</h3><p>Orders with a non-positive quantity, a duplicate ID or a price outside the ladder are rejected.</p></li><li><h3>FOK check</h3><p>For fill-or-kill orders, level totals are summed from the best price to the limit. If the quantity is insufficient, the order is dropped before any trade.</p></li><li><h3>Matching</h3><p>The order is filled against the opposing queue from the best price outward and from the oldest order at each price. Trades execute at the resting order’s price.</p></li><li><h3>Removal</h3><p>Filled orders are unlinked, erased from the index and returned to the pool. Empty levels clear their bitmap bit.</p></li><li><h3>Resting</h3><p>The remainder of a GTC limit order is appended to its level. IOC and market remainders are discarded.</p></li></ol>
+    <p>Fills are written to a preallocated buffer and returned as <code>std::span</code>, which is valid until the next call. A modification that reduces quantity at the same price keeps its queue position. Any other modification removes the order and submits it again.</p>
+  </section>
+  <section>
+    <h2>Performance</h2>
+    <p>The price ladder is a template parameter. <code>MapBook</code> combines the new order storage with a <code>std::map</code> ladder, which isolates the effect of each change.</p>
+    <div class="scroll"><table><thead><tr><th scope="col">Implementation</th><th scope="col">p50</th><th scope="col">p99</th><th scope="col">p99.99</th><th scope="col">Throughput</th><th scope="col">Allocations per 1,000 ops</th></tr></thead><tbody><tr><th scope="row">Original</th><td>150 ns</td><td>862 ns</td><td>9,628 ns</td><td>4.0M ops/s</td><td>763</td></tr><tr><th scope="row">MapBook</th><td>80 ns</td><td>361 ns</td><td>2,284 ns</td><td>11.6M ops/s</td><td>45</td></tr><tr><th scope="row">FastBook</th><td>40 ns</td><td>220 ns</td><td>852 ns</td><td>25.0M ops/s</td><td>0</td></tr></tbody></table></div>
+    <p>Order storage accounts for the increase from 4.0 to 11.6 million operations per second, and the array ladder for the increase to 25 million. Index size also affects throughput: a table sized for one million orders instead of 64 thousand ran at half the speed, because lookups no longer hit cache.</p>
+    <h3>Benchmark method</h3>
+    <p>Each operation is timed individually with <code>rdtsc</code> and memory fences, and the timer overhead of about 20 ns is subtracted. The process is pinned to one core. Reported values are the median of five interleaved passes over two million operations, with about 5,000 resting orders. Hardware: AMD Zen 2, Windows 11, g++ 15.2, <code>-O2</code>.</p>
+    <h3>Comparison with Python</h3>
+    <p>Both implementations process the same event files and produce identical fills. With equivalent data structures, the original C++ engine is 17 to 30 times faster than Python, depending on the market type.</p>
+  </section>
+  <section>
+    <h2>Verification</h2>
+    <h3>Differential fuzzing</h3>
+    <p>A generator produces random sequences of additions, cancellations and modifications with a distribution modeled on market activity. Each sequence is applied to the implementation and to a reference book based on sorted vectors and linear scans. Status, fills, best prices and order count are compared after every operation, and the complete book every 1,000 operations. No divergence was found in 36 million operations.</p>
+    <h3>Mutation testing</h3>
+    <p>Seven defects were injected individually to measure the sensitivity of the fuzzer, including an off-by-one error in hash table deletion and an incorrect FOK comparison. All seven were detected, the last after 7,994 operations.</p>
+    <h3>Invariant tests</h3>
+    <p>Randomized scenarios are checked against properties that hold for any correct engine: FOK orders fill completely or not at all, volume is conserved, and the book is never left crossed. These tests identified a defect in the call auction FOK search, where a failed recursive branch left orders marked as consumed.</p>
+    <p>The test suites contain 1,278 Python tests and 142 C++ tests.</p>
+  </section>
+  <section>
+    <h2>Limitations</h2>
+    <ul>
+      <li>Benchmarks were run on one laptop with synthetic order flow.</li>
+      <li><code>FastBook</code> supports the continuous market only and requires a fixed price range.</li>
+      <li>Networking, persistence and self-trade prevention are not implemented.</li>
+    </ul>
+  </section>
+  <nav class="next" aria-label="More projects"><a class="p1" href="valence.html"><span>Next project</span>Valence</a></nav>
+</main>
+<footer>
+  <a href="mailto:chiande7@engineering.upenn.edu">chiande7@engineering.upenn.edu</a>
+  <a href="https://github.com/nessuno7">GitHub</a>
+  <a href="https://www.linkedin.com/in/nicola-chiandetti-1a7004351">LinkedIn</a>
+</footer>
+</body>
+</html>

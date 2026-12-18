@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nicola Chiandetti</title>
+<meta name="description" content="Engineering projects by Nicola Chiandetti: workflow engines, robotics, analog circuits, data pipelines and low-latency C++.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="home">
+<a class="skip" href="#projects">Skip to projects</a>
+<header class="hero">
+  <div class="intro">
+    <h1>Nicola Chiandetti</h1>
+    <nav aria-label="Projects"><ul>
+      <li><a href="valence.html">Valence</a></li>
+      <li><a href="rubiks-robot.html">Rubik’s cube robot</a></li>
+      <li><a href="ecg.html">ECG circuit</a></li>
+      <li><a href="la-businesses.html">LA business survival</a></li>
+      <li><a href="order-book.html">Limit order book</a></li>
+    </ul></nav>
+  </div>
+  <img src="assets/robot.jpg" width="2000" height="1500" alt="Rubik’s cube robot: a LEGO tower holding the cube, with motor wiring running to a breadboard">
+</header>
+<main id="projects">
+  <article class="flagship p1">
+    <div class="text">
+      <h2><a href="valence.html">Valence</a></h2>
+      <p>Statically typed, durable workflow engine for data and AI pipelines. A structural type checker validates every connection in a graph before execution. An <code>asyncio</code> scheduler runs the graph as a tree of Temporal workflows with parallel branches, nested subgraphs, loops and human input.</p>
+      <p class="facts">Python, Temporal, Pydantic, FastAPI, NetworkX, Docker</p>
+    </div>
+    <a class="shot" href="valence.html" tabindex="-1" aria-hidden="true"><img loading="lazy" src="assets/valence.jpg" width="1800" height="943" alt="" class=framed></a>
+  </article>
+  <div class="cards">
+    <article class="card p2" id="rubiks-robot"><a class="shot" href="rubiks-robot.html" tabindex="-1" aria-hidden="true"><img loading="lazy" src="assets/robot-solve.jpg" width="1280" height="720" alt=""></a><h2><a href="rubiks-robot.html">Rubik’s cube robot</a></h2><p>Six-motor robot with a C++ solver based on breadth-first search and the CFOP method. Six-channel stepper driver circuit and 3D-printed couplings.</p><p class="facts">C++, Arduino, A4988, NEMA 17, Fusion 360</p></article>
+    <article class="card p3" id="ecg"><a class="shot" href="ecg.html" tabindex="-1" aria-hidden="true"><img loading="lazy" src="assets/ecg-scope.jpg" width="1400" height="1050" alt=""></a><h2><a href="ecg.html">ECG circuit</a></h2><p>Three-stage analog front end for surface ECG signals, with 59 dB of gain and a 0.5 to 160 Hz passband on a single 3.3 V supply.</p><p class="facts">AD623, RC filters, virtual ground</p></article>
+    <article class="card p4" id="la-businesses"><a class="shot" href="la-businesses.html" tabindex="-1" aria-hidden="true"><img loading="lazy" src="assets/la-target.png" width="1589" height="489" alt="" class=contain></a><h2><a href="la-businesses.html">LA business survival</a></h2><p>Geocoding pipeline over 1.67 million business records and classification models for five-year survival.</p><p class="facts">DuckDB, Polars, scikit-learn, PyTorch</p></article>
+    <article class="card p5" id="order-book"><a class="shot" href="order-book.html" tabindex="-1" aria-hidden="true"><span class="big"><b>9.63</b> to <b>0.85</b> µs</span></a><h2><a href="order-book.html">Limit order book</a></h2><p>Matching engine with a zero-allocation order book. 25 million operations per second, with p99.99 latency reduced from 9.63 to 0.85 µs.</p><p class="facts">C++20, Python, Google Benchmark</p></article>
+  </div>
+</main>
+<footer>
+  <a href="mailto:chiande7@engineering.upenn.edu">chiande7@engineering.upenn.edu</a>
+  <a href="https://github.com/nessuno7">GitHub</a>
+  <a href="https://www.linkedin.com/in/nicola-chiandetti-1a7004351">LinkedIn</a>
+</footer>
+</body>
+</html>
